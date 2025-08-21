@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Looper Responsive</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f4f4f4;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 2em;
+      margin-bottom: 20px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    button, input[type="range"] {
+      padding: 10px 20px;
+      font-size: 1em;
+      border: none;
+      border-radius: 5px;
+      background-color: #0077cc;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background-color: #aaa;
+      cursor: not-allowed;
+    }
+
+    input[type="range"] {
+      width: 150px;
+    }
+
+    #status {
+      font-weight: bold;
+      margin-top: 15px;
+    }
+
+    @media (max-width: 600px) {
+      .controls {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      input[type="range"] {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>🎶 Looper Responsive</h1>
+
+  <div class="controls">
+    <button id="recordBtn">🎙️ Grabar</button>
+    <button id="stopRecordBtn" disabled>⏹️ Detener Grabación</button>
+    <button id="playLoopBtn" disabled>🔁 Reproducir Loop</button>
+    <button id="stopLoopBtn" disabled>🛑 Detener Loop</button>
+    <button id="overdubBtn" disabled>➕ Overdub</button>
+    <button id="clearBtn" disabled>🧹 Limpiar</button>
+    <input type="range" id="volume" min="0" max="1" step="0.01" value="1">
+  </div>
+
+  <div id="status">Estado: Listo</div>
+
+  <script>
+    let mediaRecorder;
+    let audioChunks = [];
+    let loopAudio;
+    let stream;
+    let overdubChunks = [];
+
+    const recordBtn = document.getElementById('recordBtn');
+    const stopRecordBtn = document.getElementById('stopRecordBtn');
+    const playLoopBtn = document.getElementById('playLoopBtn');
+    const stopLoopBtn = document.getElementById('stopLoopBtn');
+    const overdubBtn = document.getElementById('overdubBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const volumeSlider = document.getElementById('volume');
+    const status = document.getElementById('status');
+
+    recordBtn.onclick = async () => {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks);
+        const url = URL.createObjectURL(blob);
+        loopAudio = new Audio(url);
+        loopAudio.loop = true;
+        loopAudio.volume = volumeSlider.value;
+
+        playLoopBtn.disabled = false;
+        stopLoopBtn.disabled = false;
+        overdubBtn.disabled = false;
+        clearBtn.disabled = false;
+        status.textContent = "Estado: Grabación lista";
+      };
+
+      mediaRecorder.start();
+      recordBtn.disabled = true;
+      stopRecordBtn.disabled = false;
+      status.textContent = "Estado: Grabando...";
+    };
+
+    stopRecordBtn.onclick = () => {
+      mediaRecorder.stop();
+      stream.getTracks().forEach(track => track.stop());
+      stopRecordBtn.disabled = true;
+      recordBtn.disabled = false;
+    };
+
+    playLoopBtn.onclick = () => {
+      if (loopAudio) {
+        loopAudio.play();
+        status.textContent = "Estado: Reproduciendo loop";
+      }
+    };
+
+    stopLoopBtn.onclick = () => {
+      if (loopAudio) {
+        loopAudio.pause();
+        loopAudio.currentTime = 0;
+        status.textContent = "Estado: Loop detenido";
+      }
+    };
+
+    overdubBtn.onclick = async () => {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      overdubChunks = [];
+
+      mediaRecorder.ondataavailable = e => overdubChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob([...audioChunks, ...overdubChunks]);
+        const url = URL.createObjectURL(blob);
+        loopAudio = new Audio(url);
+        loopAudio.loop = true;
+        loopAudio.volume = volumeSlider.value;
+        status.textContent = "Estado: Overdub agregado";
+      };
+
+      mediaRecorder.start();
+      status.textContent = "Estado: Grabando overdub...";
+      setTimeout(() => {
+        mediaRecorder.stop();
+        stream.getTracks().forEach(track => track.stop());
+      }, 5000);
+    };
+
+    clearBtn.onclick = () => {
+      if (loopAudio) {
+        loopAudio.pause();
+        loopAudio.currentTime = 0;
+      }
+      audioChunks = [];
+      overdubChunks = [];
+      playLoopBtn.disabled = true;
+      stopLoopBtn.disabled = true;
+      overdubBtn.disabled = true;
+      clearBtn.disabled = true;
+      status.textContent = "Estado: Limpiado";
+    };
+
+    volumeSlider.oninput = () => {
+      if (loopAudio) loopAudio.volume = volumeSlider.value;
+    };
+  </script>
+</body>
+</html>
